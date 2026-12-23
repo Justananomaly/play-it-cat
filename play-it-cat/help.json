@@ -1,0 +1,119 @@
+{
+  "title": "Play it, Cat!",
+  "children": [
+    {
+      "title": "Overview",
+      "lines": [
+        "Synthwave pattern",
+        "player (MIDI FX).",
+        "24 grooves, Energy,",
+        "12 fills, drops.",
+        "",
+        "Plays only while",
+        "Move is playing and",
+        "follows its tempo.",
+        "",
+        "Turn on Move MIDI",
+        "Clock Out."
+      ]
+    },
+    {
+      "title": "Main Knobs",
+      "lines": [
+        "1 Play",
+        "2 Style (groove)",
+        "3 Energy",
+        "4 Auto Fill",
+        "5 Variation",
+        "6 Swing",
+        "7 Fill Type",
+        "8 Fill Length"
+      ]
+    },
+    {
+      "title": "Energy",
+      "lines": [
+        "50 = groove as",
+        "written. Lower",
+        "strips it back,",
+        "higher adds hats,",
+        "ghosts, claps and",
+        "kick pushes.",
+        "",
+        "30 and below: no",
+        "snare. 10 and",
+        "below: no kick."
+      ]
+    },
+    {
+      "title": "Fills",
+      "lines": [
+        "Auto Fill: every",
+        "1-64 bars, or Off.",
+        "Fill Length: 1",
+        "beat, 2 beats or a",
+        "full bar.",
+        "Random never plays",
+        "the same fill twice",
+        "in a row.",
+        "Shift + jog click:",
+        "fill next bar."
+      ]
+    },
+    {
+      "title": "Groove Page",
+      "lines": [
+        "Density, Humanize,",
+        "Half Time,",
+        "Velocity, Crash",
+        "After Fill, Fill",
+        "Next Bar, Fill Tom",
+        "Pitch, MIDI Thru."
+      ]
+    },
+    {
+      "title": "Drops & Song",
+      "lines": [
+        "Drop Every 4-32",
+        "bars, Drop Type,",
+        "Drop Next Bar,",
+        "Swell Into Fills.",
+        "",
+        "Song: Start With",
+        "Fill, Start Crash."
+      ]
+    },
+    {
+      "title": "Parts & MIDI",
+      "lines": [
+        "Turn Kick, Snare,",
+        "Hats, Perc+Toms",
+        "on or off.",
+        "Out Channel 1-16."
+      ]
+    },
+    {
+      "title": "Move Drum Kit",
+      "lines": [
+        "Target = Move Drum",
+        "Kit plays Move's",
+        "own kits. Set each",
+        "drum's pad (1-16)",
+        "to match your kit.",
+        "Doubled notes? Set",
+        "MIDI Thru Off."
+      ]
+    },
+    {
+      "title": "Graphics",
+      "lines": [
+        "The last 4 pages",
+        "are space-cat art:",
+        "Outrun Highway,",
+        "Neon Booth, Palm",
+        "Beach, Vapor Plaza.",
+        "No controls there."
+      ]
+    }
+  ]
+}
