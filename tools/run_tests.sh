@@ -23,4 +23,6 @@ cc -O2 -w -o "$T/test_rsnap" tools/test_rsnap.c -ldl
 "$T/test_rsnap" "$T/pc.so" > "$T/snap.json" && node tools/webuicheck.mjs play-it-cat "$T/snap.json"
 node tools/spottest.mjs play-it-cat/ui_chain.js
 node tools/tagtest.mjs play-it-cat/ui_chain.js
-for m in move-it-cat play-it-cat; do [ -f $m/ui_chain.js ] && node tools/chaintest.mjs $m/ui_chain.js | tail -1; done; true
+for m in move-it-cat play-it-cat; do [ -f $m/ui_chain.js ] && node tools/chaintest.mjs $m/ui_chain.js | tail -1; done
+node tools/energytest.mjs play-it-cat/ui_chain.js    # 1.4.2: the Energy knob moves 0.64 per detent, default 50
+true

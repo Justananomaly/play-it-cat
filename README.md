@@ -1,4 +1,4 @@
-# Play it, Cat! — v1.4.1
+# Play it, Cat! — v1.4.2
 
 A **Schwung** MIDI FX module for Ableton Move by **AnomalyCat**: a transport-synced synthwave / retrowave / darkwave / vaporwave pattern player - 32 grooves, an Energy knob, 20 fills and drops.
 
@@ -7,7 +7,7 @@ A **Schwung** MIDI FX module for Ableton Move by **AnomalyCat**: a transport-syn
 Made to drive **Move it, Cat!** (drum sound generator - a separate repository); it can also play Move's own drum kits (Move Drum Kit mode).
 
 ## Install
-1. Download **`play-it-cat-v1.4.1.tar.gz`** from this repository's **Releases** page (right side of the GitHub page).
+1. Download **`play-it-cat-v1.4.2.tar.gz`** from this repository's **Releases** page (right side of the GitHub page).
 2. Open Schwung Manager in a browser (`http://move.local:7700`) → **Modules → Install from File** and pick the file.
 3. On a track, set **MIDI FX = Play it, Cat!** (and **Synth = Move it, Cat!**, or use Move Drum Kit mode).
 4. Turn on **Move Setup → MIDI → Clock Out**: Play it, Cat! plays only while Move's transport runs and always follows Move's tempo.
@@ -93,7 +93,7 @@ below, and its kick at 10 and below. Velocity follows the knob too (about -8 dB 
 
 > **1.4 Energy curve:** the knob defaults to **50** (a little lighter than the groove as written: it plays like the old 36); **70** sounds exactly like
 > the old 50, the groove as written. Knob 0-70 covers the old 0-50 and knob
-> 70-100 covers the old 51-100, and the on-screen knob moves 20% slower per detent. The thresholds in this section are on the old
+> 70-100 covers the old 51-100, and the on-screen knob moves 20% slower per detent (1.4.2: another 20% slower, see below). The thresholds in this section are on the old
 > scale: knob = old x 1.4 up to 50, and 70 + (old - 50) x 0.6 above it (old 30 -> 42, old 10 -> 14, old 80 -> 88, old 96 -> 98).
 > Saved sets from 1.3 are converted on load so they sound the same.
 
@@ -173,6 +173,9 @@ controls (the same eight pages as the device). It uses the same parameters, name
 - Needs a Schwung with Remote UI custom pages (`web_ui.html`, in 1.12). The page loads nothing from the internet. The module hands the page a
   full snapshot of its settings (`rsnap`) because the saved state of Play it, Cat! is deliberately compact.
 - If the page ever looks wrong, the manager's **Interface: Default** switch shows the plain auto-generated controls for every parameter.
+
+### 1.4.2: the Energy knob is 20% less sensitive again
+One knob detent moves Energy **0.64** (1.4: 0.8, 1.3: 1), so 25 detents move it 16 instead of 20 and 100 detents move it 64. A single detent collects until it adds up to a whole step, so slow turns never get lost. **The default stays 50.** Only the knob changed: the Energy curve itself, every threshold in the table above and every groove are as in 1.4.1 (tools/energytest.mjs drives the module's own screen code and checks the detents, the 0 and 100 stops and the default). The Remote UI knob is not changed.
 
 ### 1.4.1: the bottom of the Energy knob
 The numbers here are what the knob shows (0-100). The table above is on the old internal scale (knob = old x 1.4 up to 50).
