@@ -1,4 +1,5 @@
 {
-  "version": "1.3.0",
-  "download_url": "https://github.com/Justananomaly/play-it-cat/releases/download/stable/play-it-cat-v1.3.tar.gz"
+  "version": "1.4.0",
+  "download_url": "https://github.com/Justananomaly/play-it-cat/releases/download/v1.4/play-it-cat-v1.4.tar.gz",
+  "description": "Transport-synced synthwave pattern player: 32 grooves, Energy knob, 20 fills, drops, pattern Rate and Offbeat Hats. Follows Move's tempo; drives Move it, Cat! or Move's own drum kits."
 }
