@@ -1,9 +1,9 @@
 /*
- * Play it, Cat!  1.3  -  synthwave / retrowave / darkwave / vaporwave drum pattern player for Schwung (Ableton Move)
+ * Play it, Cat!  1.4  -  synthwave / retrowave / darkwave / vaporwave drum pattern player for Schwung (Ableton Move)
  * MIDI FX, API v1. Generates drum notes 36-53 for "Move it, Cat!" (or Move's own Drum Rack via the pad map):
  * 24 grooves (slow + fast synthwave, modern synthwave, retrowave, darkwave, vaporwave), A/B variations, swing, humanize,
  * an Energy knob that builds the groove in layers from 1 to 100 (30 and below: no snare group, 10 and below: no kick),
- * 12 fills with Fill Tom Pitch, auto fills every 1-64 bars, phrase-end drops, an intro fill, a start crash, and reverse
+ * 11 fills with Fill Tom Pitch, auto fills every 1-64 bars, phrase-end drops, an intro fill, a start crash, and reverse
  * swells (note 52, held until the downbeat) leading into fills and drops.
  * Plays ONLY while Move's transport runs (MIDI Start / Continue .. Stop) and follows Move's MIDI clock (24 ppqn):
  * no internal clock and no tempo knob. Needs Move Setup > MIDI > Clock Out on.
@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <math.h>
 #include <ctype.h>
+#include <time.h>
 #include "../common/schwung_api.h"
 #include "params_gen.h"
 #include "patterns.h"
@@ -23,9 +24,9 @@ enum { P_PLAY, P_STYLE, P_ENERGY, P_AUTOFILL, P_VAR, P_SWING, P_FTYPE, P_FLEN, P
        P_VELO, P_CRASH, P_FNOW, P_THRU, P_KICK, P_SNARE, P_HATS, P_PERC, P_CHAN,
        P_DEVERY, P_DTYPE, P_DNOW, P_SWELL,
        P_TARGET, P_MP_KICK, P_MP_SNARE, P_MP_CLAP, P_MP_CHAT, P_MP_OHAT, P_MP_CRASH, P_MP_RIM, P_MP_FTOM, P_MP_LTOM, P_MP_MTOM, P_MP_HTOM, P_MP_PERC, P_MP_RIDE,
-       P_INTRO, P_SCRASH, P_FTUNE, P_COUNT_ };
+       P_INTRO, P_SCRASH, P_FTUNE, P_RATE, P_OFFH, P_COUNT_ };
 #define FILL_TOM_CC 102   /* Fill Tom Pitch -> Move it, Cat! (64 = no change) */
-#define NFILLTYPES 12  /* synthwave / retrowave / darkwave / vaporwave fills; Random picks one of these */
+#define NFILLTYPES 20  /* 10 synthwave / retrowave / darkwave / vaporwave fills + 10 "MN" (modern) fills; Random picks one of these (1.4 final: Drive Gate removed) */
 #define NDROPTYPES 4
 #define QLEN 256
 #define MAXFILL 128
@@ -56,13 +57,20 @@ static inline float frand(uint32_t *s) { return (xr(s) & 0xFFFFFF) / 16777216.0f
 static inline float clampf(float x, float a, float b) { return x < a ? a : (x > b ? b : x); }
 
 static int on(PCat *c, int p) { return c->p[p] >= 0.5f; }
-static int bar_ticks(PCat *c) { return on(c, P_HALF) ? 192 : 96; }
-static int step_ticks(PCat *c) { return on(c, P_HALF) ? 12 : 6; }
+/* 1.4 Rate: how long one pattern step is (24 ppqn ticks): 1/4, 1/8, 1/8T, 1/16 (default), 1/16T, 1/32, 1/32T.
+ * A pattern is 16 steps, so at 1/8 it spans two bars and at 1/32 half a bar; Half Time doubles whatever is chosen. */
+static const int RATE_TICKS[7] = { 24, 12, 8, 6, 4, 3, 2 };
+static int step_ticks(PCat *c) { int r = (int)c->p[P_RATE]; if (r < 0 || r > 6) r = 3; return RATE_TICKS[r] * (on(c, P_HALF) ? 2 : 1); }
+static int bar_ticks(PCat *c) { return 16 * step_ticks(c); }
 static double pulse_samples(PCat *c) {
     if (c->clockInterval > 1.0) return c->clockInterval;
     return (double)c->sr * 60.0 / (120.0 * 24.0);           /* until the first clocks arrive */
 }
-static float energy(PCat *c) { return c->p[P_ENERGY] * 0.01f; }
+/* 1.4 Energy curve: the knob defaults to 50; 70 sounds exactly like the old 50 (the groove as written); 0-70 covers
+ * the old 0-50 (gentler: 1.4 knob steps per old step) and 70-100 covers the old 51-100 build-up. Everything below works
+ * on the old scale through eff_energy(). */
+static float eff_energy(PCat *c) { float e = c->p[P_ENERGY]; return e <= 70.f ? e * (50.f / 70.f) : 50.f + (e - 70.f) * (50.f / 30.f); }
+static float energy(PCat *c) { return eff_energy(c) * 0.01f; }
 static int group_of(int note) {
     if (note == 36) return 0;
     if (note == 37 || note == 38 || note == 39 || note == 51) return 1;
@@ -81,7 +89,7 @@ static const int VOICE_MAP[16] = { P_MP_KICK, P_MP_SNARE, P_MP_CLAP, P_MP_RIM, P
                                    P_MP_HTOM, P_MP_FTOM, P_MP_PERC, P_MP_PERC, P_MP_PERC, P_MP_CRASH, P_MP_PERC, P_MP_PERC };
 /* Energy gating: 30 and below = no snare group (snare / clap / rim / snap), 10 and below = no kick either.
  * Everything that plays a drum goes through emit_note_len(), so lanes, fills, drops, crash-kicks and pickups all obey it. */
-static int energy_pct(PCat *c) { return (int)(c->p[P_ENERGY] + 0.5f); }
+static int energy_pct(PCat *c) { return (int)(eff_energy(c) + 0.5f); }
 static int energy_mutes(PCat *c, int note) {
     int g = group_of(note), e = energy_pct(c);
     if (g == 0) return e <= 10;
@@ -118,7 +126,7 @@ static int char_vel(char ch) {
 }
 /* Energy velocity: about -8 dB at 1, as written at 50, +2.6 dB at 100 (with the extra layers on top) */
 static float energy_gain(PCat *c) {
-    float e = c->p[P_ENERGY];
+    float e = eff_energy(c);
     if (e <= 50.f) return 0.40f + 0.60f * (e / 50.f);
     return 1.0f + 0.35f * ((e - 50.f) / 50.f);
 }
@@ -185,6 +193,8 @@ static int plan_step(PCat *c, int step, int bar, PlanEv *pl) {
        41-45 the groove's own hats come in and the pulse only fills the 8ths they leave empty */
     if ((e <= 40 || (e <= 45 && !groove_has(c, step, 2, CH) && !groove_has(c, step, 2, OH))) && (e <= 20 ? (step & 3) == 0 : (step & 1) == 0))
         plan_add(pl, &n, CH, (step & 3) == 0 ? (e <= 5 ? 40 : e <= 20 ? 58 : 64) : 46, 'o', 0);
+    /* 1.4 Offbeat Hats: the classic synthwave / italo open hat on the "and" of every beat (from old Energy 21 up, where hats play) */
+    if (on(c, P_OFFH) && e > 20 && (step & 3) == 2 && !groove_has(c, step, 2, OH)) plan_add(pl, &n, OH, (step == 14 ? 86 : 74), 'x', 0);
     if (e <= 50) return n;
     int hatHere = groove_has(c, step, 2, 0);
     int liftStep = !groove_has(c, 14, 2, OH) ? 14 : !groove_has(c, 6, 2, OH) ? 6 : !groove_has(c, 10, 2, OH) ? 10 : 15;   /* the groove may already open on the off-beats */
@@ -232,6 +242,38 @@ static int ramp(int i, int n, int lo, int hi) { return n <= 1 ? hi : lo + (hi - 
  * All are synthwave / retrowave / darkwave / vaporwave, original patterns by AnomalyCat. */
 static int acc(int t, int g, int v) { return (t % (4 * g)) == 0 ? v + 8 : v; }
 static void land(PCat *c, int t) { addf(c, t, FT, 127); addf(c, t, K, 122); }
+
+/* 1.4 "MN" (modern) fills, re-transcribed (b4) from the busy / phrase-end bars of AnomalyCat's ten modern synthwave / outrun /
+ * darkwave / vaporwave drum examples (tools/mnlab): kick and snare as found, closing on a strong hit on the last step.
+ * One bar of 16 steps per lane (X 124, x 104, o 84, g 60, . rest); a shorter Fill Length plays the last 4 or 8 steps, so every
+ * fill still ends on the last step of the bar. Kicks on a beat the groove already plays are left to the groove. */
+typedef struct { int note; const char *s; } MnLane;
+typedef struct { MnLane l[4]; } MnFill;
+static const MnFill MN_FILLS[10] = {
+    { { {SN,"....X......xX.xX"}, {K,"x.......x......X"}, {CH,"..x...x...x....."}, {0,0} } },   /* MN Dark Syncopate  (darkwave)      */
+    { { {K,"x.x.x.x.x.xx.xxX"}, {SN,"....X..x....X.xX"}, {0,0}, {0,0} } },                      /* MN Kick Climb      (outrun 1)      */
+    { { {SN,"..o.X.o...o.X.xX"}, {K,"x...x...x...x..X"}, {CH,"o.x.o.x.o.x....."}, {0,0} } },    /* MN Backbeat Drag   (outrun 3)      */
+    { { {SN,".oo.xxx..ooxxxxX"}, {K,"x...x...x...x..X"}, {SH,".oo..oo..oo....."}, {0,0} } },    /* MN Snare Run       (vaporwave 2)   */
+    { { {K,"x...x...x.x..xxX"}, {SN,"....X.x...o.xxxX"}, {CH,"ooxx...xoo......"}, {0,0} } },    /* MN Kick Rush       (synthwave 1)   */
+    { { {K,"x....ox.....o..X"}, {SN,"..x..x..ox..X.xX"}, {CH,".o.....o........"}, {0,0} } },    /* MN Neon Scatter    (synthwave 2)   */
+    { { {K,"xx......x..x.x.X"}, {SN,"..x.X....x..xxxX"}, {0,0}, {0,0} } },                      /* MN Thunder Roll    (synthwave 3)   */
+    { { {SN,"....X.......X.oX"}, {K,"x...x...x..xx.x."}, {CH,"xox.xox.xox....."}, {0,0} } },    /* MN Flam Pickup     (vaporwave 1)   */
+    { { {K,"xx......x.x.x..X"}, {SN,"....X...xxx.X.xX"}, {0,0}, {0,0} } },                      /* MN Mall Skip       (synthwave 3 b) */
+    { { {K,"x..x..x.....x..X"}, {SN,"....x.....x.XoxX"}, {0,0}, {0,0} } },                      /* MN Tape Flutter    (synthwave 2/4) */
+};
+static int mn_vel(char ch) { return ch == 'X' ? 124 : ch == 'x' ? 104 : ch == 'o' ? 84 : ch == 'g' ? 60 : 0; }
+static void mn_fill(PCat *c, int idx, int ws, int be) {
+    int g = step_ticks(c), n = (be - ws) / g; if (n > 16) n = 16; if (n < 1) n = 1;
+    const MnFill *f = &MN_FILLS[idx];
+    for (int li = 0; li < 4 && f->l[li].s; li++)
+        for (int k = 0; k < n; k++) {
+            int st = 16 - n + k, v = mn_vel(f->l[li].s[st]);
+            if (!v) continue;
+            int t = be - (n - k) * g;
+            if (f->l[li].note == K && (st & 3) == 0 && groove_has(c, st, 0, K)) continue;   /* the groove plays its own beat kick */
+            addf(c, t, f->l[li].note, v);
+        }
+}
 static void build_fill(PCat *c, int type, int ws, int be) {
     int g = step_ticks(c), beat = 4 * g, h = g / 2 > 0 ? g / 2 : 1;
     int W = be - ws;
@@ -258,13 +300,24 @@ static void build_fill(PCat *c, int type, int ws, int be) {
         }
         { int t = be - g; addf(c, t, SN, 124); addf(c, t, CL, 108); land(c, t); }
         break; }
-    case 3: { /* Snare Riser: 16ths crescendo, last beat in 32nds with a clap layer, lands on floor tom + kick */
+    case 3: { /* Snare Riser: a classic build. 16th snares crescendo with the kick on every beat (on the grid, never off-beat),
+                 claps double the 8ths for weight, the last beat rolls in 32nds, and the final 16th slams snare + clap + kick together */
         int lastBeat = be - beat; if (lastBeat < ws) lastBeat = ws;
         int n1 = (lastBeat - ws) / g;
-        for (int i = 0; i < n1; i++) addf(c, ws + i * g, SN, ramp(i, n1, 45, 100));
-        int n2 = (be - lastBeat) / h;
-        for (int i = 0; i < n2 - 1; i++) { addf(c, lastBeat + i * h, SN, ramp(i, n2, 92, 127)); if (i & 1) addf(c, lastBeat + i * h, CL, ramp(i, n2, 70, 105)); }
-        land(c, be - h);
+        for (int i = 0; i < n1; i++) {
+            int t = ws + i * g, v = ramp(i, n1 > 1 ? n1 : 2, 52, 104);
+            addf(c, t, SN, (t % beat) == 0 ? v + 10 : v);
+            if ((t % beat) == 0 && !groove_has(c, t / g, 0, K)) addf(c, t, K, 104);   /* kick on the beat only (the groove's own beat kick keeps playing) */
+            if (((t - ws) % (2 * g)) == 0 && i >= n1 / 2) addf(c, t, CL, ramp(i, n1 > 1 ? n1 : 2, 64, 96));
+        }
+        int last16 = be - g;                                        /* the landing: exactly on the last 16th step */
+        int n2 = (last16 - lastBeat) / h;                           /* 32nd roll up to (not including) the landing */
+        for (int i = 0; i < n2; i++) {
+            int t = lastBeat + i * h;
+            addf(c, t, SN, ramp(i, n2 > 1 ? n2 : 2, 90, 124));
+            if ((t % beat) == 0 && !groove_has(c, t / g, 0, K)) addf(c, t, K, 108);
+        }
+        addf(c, last16, SN, 127); addf(c, last16, CL, 116); addf(c, last16, K, 124);
         break; }
     case 4: { /* Laser Drop: zap / tom call and response, landing on floor tom + kick */
         int n = W / g;
@@ -274,22 +327,7 @@ static void build_fill(PCat *c, int type, int ws, int be) {
         }
         land(c, be - g);
         break; }
-    case 5: { /* Stutter Gate: 32nd snare / clap stutter with falling toms */
-        int n = W / h;
-        for (int i = 0; i < n - 1; i++) {
-            int t = ws + i * h, k = i & 3;
-            int note = k == 0 ? SN : (k == 1 ? CL : (k == 2 ? SN : tom_for(i, n)));
-            addf(c, t, note, k == 0 ? 120 : 82 + (i * 40) / n);
-        }
-        land(c, be - h);
-        break; }
-    case 6: { /* Drive Gate: slow, heavy 8th-note tom pairs, kick on every beat, last 8th is a
-                 snare + clap + floor tom + kick slam */
-        int n = W / (2 * g);
-        for (int i = 0; i < n - 1; i++) { int t = ws + i * 2 * g; addf(c, t, TOMS[(i * 4 / n) > 3 ? 3 : (i * 4 / n)], acc(t, g, ramp(i, n, 98, 118))); if ((t % beat) == 0) addf(c, t, K, 108); }
-        { int t = be - 2 * g; addf(c, t, SN, 127); addf(c, t, CL, 112); land(c, t); }
-        break; }
-    case 7: { /* Sunset Triplets: 8th-note triplet tom descents, three toms per beat, kick on each beat */
+    case 5: { /* Sunset Triplets: 8th-note triplet tom descents, three toms per beat, kick on each beat */
         int n = W * 3 / beat;                                   /* 3 per beat */
         for (int i = 0; i < n - 1; i++) {
             int t = ws + i * beat / 3, inBeat = i % 3, b = i / 3, nb = n / 3;
@@ -299,7 +337,7 @@ static void build_fill(PCat *c, int type, int ws, int be) {
         }
         land(c, ws + (n - 1) * beat / 3);
         break; }
-    case 8: { /* Neon Pulse Roll (80s pop): snare 16ths with claps on the 8ths, the last beat turns into
+    case 6: { /* Neon Pulse Roll (80s pop): snare 16ths with claps on the 8ths, the last beat turns into
                  a fast tom run */
         int toms = be - beat; if (toms < ws) toms = ws;
         int n1 = (toms - ws) / g;
@@ -309,7 +347,7 @@ static void build_fill(PCat *c, int type, int ws, int be) {
         addf(c, toms, K, 112);
         land(c, be - g);
         break; }
-    case 9: { /* Mountain Thunder: half the fill is floor-tom + kick 8ths with snare on the beats,
+    case 7: { /* Mountain Thunder: half the fill is floor-tom + kick 8ths with snare on the beats,
                  then a 16th cascade high -> floor into a snare + floor + kick slam */
         int mid = W >= 2 * beat ? be - W / 2 : ws;
         int n1 = (mid - ws) / (2 * g);
@@ -318,7 +356,7 @@ static void build_fill(PCat *c, int type, int ws, int be) {
         for (int i = 0; i < n2 - 1; i++) { int t = mid + i * g; addf(c, t, tom_for(i, n2), acc(t, g, ramp(i, n2, 96, 120))); }
         { int t = be - g; addf(c, t, SN, 127); land(c, t); }
         break; }
-    case 10: { /* Vice Slam: dark French-touch pressure - kick + snare
+    case 8: { /* Vice Slam: dark French-touch pressure - kick + snare
                   8th-note unisons that build under driving 16th hats, then the last beat turns into a 16th snare / floor-tom
                   hammer that slams down with the kick */
         int last = be - beat; if (last < ws) last = ws;
@@ -332,7 +370,7 @@ static void build_fill(PCat *c, int type, int ws, int be) {
         for (int i = 0; i < n2 - 1; i++) addf(c, last + i * g, (i & 1) ? FT : SN, 108 + i * 6);
         { int t = be - g; addf(c, t, SN, 127); land(c, t); }
         break; }
-    case 11: { /* Mall Echo (vaporwave): a snare that echoes in dotted 8ths and fades like a tape delay, then a soft
+    case 9: { /* Mall Echo (vaporwave): a snare that echoes in dotted 8ths and fades like a tape delay, then a soft
                   conga / low-tom pickup into the downbeat */
         int pick = be - beat; if (pick < ws) pick = ws;
         int v = 112;
@@ -342,6 +380,9 @@ static void build_fill(PCat *c, int type, int ws, int be) {
         for (int i = 0; i < n; i++) addf(c, pick + i * g, P[i > 3 ? 3 : i], 80 + i * 10);
         addf(c, be - g, K, 104);
         break; }
+    default:
+        if (type >= 10 && type < NFILLTYPES) mn_fill(c, type - 10, ws, be);
+        break;
     }
 }
 
@@ -498,7 +539,10 @@ static void do_pulse(PCat *c, int offset) {
                 if (inDrop && (c->dropMask & (1 << grp))) continue;
                 if (c->barIsDrop && grp == 0 && energy_pct(c) <= 30) continue;   /* Energy <= 30: a drop bar is a fill - no kick */
                 if (inDrop && !pl[i].lane && energy_pct(c) > 50) continue;   /* high-energy extras sit out drops */
-                if (inFill && !(pl[i].note == K && pl[i].lane && (c->pos % (bt / 4)) == 0 && energy_pct(c) > 30)) continue;
+                /* b7: at Energy <= 30 the MN fills (kick + snare only: both are muted or turned into hats down there) leave long rests, so the
+                 * groove's soft pulse hats keep ticking through them - otherwise a fill bar could go silent for 1.5 s and more */
+                if (inFill && !(pl[i].note == K && pl[i].lane && (c->pos % (bt / 4)) == 0 && energy_pct(c) > 30)
+                           && !(energy_pct(c) <= 30 && c->curFillType >= 10 && pl[i].note == CH && !pl[i].lane)) continue;
                 if (pl[i].ch == 'g' && pl[i].lane && frand(&c->rng) > clampf((dens - 0.35f) / 0.4f, 0.f, 1.f)) continue;
                 if (pl[i].ch == 'o' && pl[i].lane && frand(&c->rng) > clampf(dens / 0.3f, 0.f, 1.f)) continue;
                 int hd = (int)(frand(&c->rng) * c->p[P_HUMAN] * 0.0003f * c->sr);
@@ -530,7 +574,10 @@ static void *create_instance(const char *module_dir, const char *config_json) {
     if (!c) return NULL;
     for (int i = 0; i < PC_NPARAMS; i++) c->p[i] = (float)PC_PARAMS[i].def;
     c->sr = 44100;
-    c->rng = 0xC0FFEE11u;
+    /* b7: every session gets its own seed, so "Random" fills (and the humanize jitter) are different each time you load the module. Before b7 the
+     * seed was a constant: the first Random fill - at bar 16 with the new default - was the same fill every single session. The hidden "seed"
+     * setting pins it (the tests use it, and 3237998097 reproduces the old constant exactly). */
+    { uint32_t sd = (uint32_t)time(NULL) * 2654435761u ^ (uint32_t)(uintptr_t)c ^ ((uint32_t)clock() * 40503u); c->rng = sd ? sd : 0xC0FFEE11u; }
     c->lastFill = -1;
     c->ccSent = 64;
     reset_transport(c);
@@ -574,6 +621,7 @@ static void release_swell(PCat *c) {
     c->nq = w;
 }
 
+static void set_one(PCat *c, int pi, float f);
 static int process_midi(void *inst, const uint8_t *in, int in_len, uint8_t out[][3], int lens[], int max_out) {
     PCat *c = (PCat *)inst;
     if (!c || in_len < 1) return 0;
@@ -666,7 +714,12 @@ static void apply_state(PCat *c, const char *js) {
         if (!isfinite(x)) { s = end; continue; }
         int pi = find_param(key);
         if (legacy && pi == P_FTYPE) { int o = (int)floor(x + 0.5); x = OLD_FILL[o < 0 ? 0 : (o > 8 ? 8 : o)]; }
-        if (ver < 14 && pi == P_FTYPE && (int)floor(x + 0.5) >= 6) x = NFILLTYPES;   /* "Random" moved from 6 to 12 */
+        if (ver < 14 && pi == P_FTYPE && (int)floor(x + 0.5) >= 6) x = 12;           /* "Random" moved from 6 to 12 */
+        if (ver < 15 && pi == P_FTYPE) { int o = (int)floor(x + 0.5); x = o == 5 ? 3 : (o > 5 ? o - 1 : o); }   /* 1.4: Stutter Gate removed -> Snare Riser; later slots move up one */
+        if (ver < 16 && pi == P_FTYPE && (int)floor(x + 0.5) >= 11) x = 21;    /* 1.4: ten MN fills added before "Random" (slot numbers below are the 22-entry list of sets saved by v16-v18) */
+        if (ver < 19 && pi == P_FTYPE) { int o = (int)floor(x + 0.5); x = o == 5 ? 7 : (o > 5 ? o - 1 : o); }   /* 1.4 final: Drive Gate removed -> Mountain Thunder; every later slot moves up one */
+        if (ver < 18 && pi == P_STYLE) { static const int ST_OLD[34] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 18, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 29, 25, 26, 27, 28, 29, 30, 31 }; int o = (int)floor(x + 0.5); if (o >= 0 && o < 34) x = ST_OLD[o]; }   /* 1.4: two near-duplicate grooves removed - their slots open the groove they matched */
+        if (ver < 17 && pi == P_ENERGY) x = x <= 50 ? x * 70.0 / 50.0 : 70.0 + (x - 50.0) * 30.0 / 50.0;   /* 1.4 Energy curve: same sound */
         if (pi >= 0 && pi != P_FNOW && pi != P_DNOW) c->p[pi] = clampf(floorf((float)x + 0.5f), (float)PC_PARAMS[pi].min, (float)PC_PARAMS[pi].max);
         s = end;
     }
@@ -674,6 +727,7 @@ static void apply_state(PCat *c, const char *js) {
 static void set_param(void *inst, const char *key, const char *val) {
     PCat *c = (PCat *)inst;
     if (!c || !key || !val) return;
+    if (strcmp(key, "seed") == 0) { uint32_t sd = (uint32_t)strtoul(val, NULL, 10); c->rng = sd ? sd : 0xC0FFEE11u; return; }   /* hidden: pins the Random / humanize sequence */
     if (strcmp(key, "state") == 0) { apply_state(c, val); return; }
     int pi = find_param(key);
     if (pi < 0) return;
@@ -686,7 +740,10 @@ static int get_param(void *inst, const char *key, char *buf, int buf_len) {
     if (!c || !key || !buf || buf_len <= 0) return -1;
     if (strncmp(key, "pc_screen", 9) == 0 || strcmp(key, "cat_screen") == 0) return snprintf(buf, (size_t)buf_len, "0");
     if (strcmp(key, "chain_params") == 0) return snprintf(buf, (size_t)buf_len, "%s", PC_CHAIN_PARAMS_JSON);
-    if (strcmp(key, "ui_hierarchy") == 0) return snprintf(buf, (size_t)buf_len, "%s", PC_UI_HIER_JSON);
+    /* 1.4: no "ui_hierarchy" - Schwung then loads our ui_chain.js (space-cat pages, no duplicate stock grids).
+     * External control surfaces read the same document as "ui_pages". */
+    if (strcmp(key, "ui_hierarchy") == 0) return -1;
+    if (strcmp(key, "ui_pages") == 0) return snprintf(buf, (size_t)buf_len, "%s", PC_UI_HIER_JSON);
     if (strcmp(key, "name") == 0) return snprintf(buf, (size_t)buf_len, "Play it, Cat!");
     if (strcmp(key, "version") == 0) return snprintf(buf, (size_t)buf_len, "%s", CAT_VERSION);
     if (strcmp(key, "ui_state") == 0) {
@@ -694,9 +751,13 @@ static int get_param(void *inst, const char *key, char *buf, int buf_len) {
         int bpm = (int)(c->sr * 60.0 / (ps * 24.0) + 0.5);
         int playing = on(c, P_PLAY) && c->running;
         int clockOk = c->sawClock && (c->sampleClock - c->lastClockAt) < c->sr;
-        return snprintf(buf, (size_t)buf_len, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", playing, c->bar, c->curStep,
+        /* b4: field 12 = one pattern step in ms (follows Rate / Half Time), field 13 = ms since that step started, so the
+         * NEON BOOTH sequencer lights can run in time with Move between UI polls */
+        int stepMs = (int)(ps * step_ticks(c) * 1000.0 / c->sr + 0.5);
+        int intoMs = (int)(((c->pos + step_ticks(c) - 1) % step_ticks(c)) * ps * 1000.0 / c->sr + 0.5);   /* pos has moved past the step's pulse */
+        return snprintf(buf, (size_t)buf_len, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", playing, c->bar, c->curStep,
                         c->barIsFill, c->fillArmed, c->sawClock ? bpm : 0, clockOk, c->pos * 4 / bar_ticks(c), c->barIsDrop, c->dropArmed,
-                        (int)c->p[P_ENERGY]);
+                        (int)c->p[P_ENERGY], stepMs, intoMs);
     }
     if (strcmp(key, "tempo") == 0) {
         double ps = pulse_samples(c);
@@ -724,10 +785,25 @@ static int get_param(void *inst, const char *key, char *buf, int buf_len) {
         return snprintf(buf, (size_t)buf_len, "%s,%s,%s,%s", rows[0], rows[1], rows[2], rows[3]);
     }
     if (strcmp(key, "state") == 0) {
-        int n = snprintf(buf, (size_t)buf_len, "{\"_v\":14");
+        int n = snprintf(buf, (size_t)buf_len, "{\"_v\":19");
         for (int i = 0; i < PC_NPARAMS && n < buf_len - 32; i++)
             n += snprintf(buf + n, (size_t)(buf_len - n), ",\"%s\":%d", PC_PARAMS[i].key, (int)c->p[i]);
         if (n < buf_len - 1) n += snprintf(buf + n, (size_t)(buf_len - n), "}");
+        return n;
+    }
+    if (strcmp(key, "rsnap") == 0) {
+        /* b5: every parameter (enums as their index) plus the transport status, for the browser's Remote UI. The manager re-reads this key
+         * (declared as a viz extra_key on the Play param) on every change and on a heartbeat; "_st" = the ui_state fields (playing, bar,
+         * step, fill, fill armed, BPM, clock ok, position in bar, drop, drop armed, energy, step ms, ms into step). */
+        if (buf_len < 16) return -1;
+        int n = snprintf(buf, (size_t)buf_len, "{\"_v\":1");
+        for (int i = 0; i < PC_NPARAMS; i++) {
+            char item[64]; int m = snprintf(item, sizeof item, ",\"%s\":%d", PC_PARAMS[i].key, (int)c->p[i]);
+            if (n + m >= buf_len - 160) break;
+            memcpy(buf + n, item, (size_t)m + 1); n += m;
+        }
+        char st[160]; st[0] = 0; get_param(inst, "ui_state", st, sizeof st);
+        n += snprintf(buf + n, (size_t)(buf_len - n), ",\"_st\":\"%s\"}", st);
         return n;
     }
     int pi = find_param(key);

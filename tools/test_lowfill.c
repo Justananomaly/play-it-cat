@@ -7,9 +7,16 @@
 #include <stdlib.h>
 #include <dlfcn.h>
 #include "../common/schwung_api.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+/* 1.4: tests are written on the old 0-100 Energy scale; ENK() converts to the 1.4 knob (70 = old 50) */
+static const char *ENK(const char *old) { static char b[8][24]; static int k; double o = atof(old), n = o <= 50 ? o * 1.4 : 70 + (o - 50) * 0.6;
+  k = (k + 1) & 7; snprintf(b[k], 24, "%.4f", n); return b[k]; }
 static midi_fx_api_v1_t *M;
-static const char *FILLS[] = { "Classic Drop", "Hex Cascade", "Speedboat Wake", "Snare Riser", "Laser Drop", "Stutter Gate",
-                               "Drive Gate", "Sunset Triplets", "Neon Pulse Roll", "Mountain Thunder", "Vice Slam", "Mall Echo" };
+static const char *FILLS[] = { "Classic Drop", "Hex Cascade", "Speedboat Wake", "Snare Riser", "Laser Drop",
+                               "Sunset Triplets", "Neon Pulse Roll", "Mountain Thunder", "Vice Slam", "Mall Echo",
+                               "MN Dark Syncopate", "MN Kick Climb", "MN Backbeat Drag", "MN Snare Run", "MN Kick Rush", "MN Neon Scatter", "MN Thunder Roll", "MN Flam Pickup", "MN Mall Skip", "MN Tape Flutter" };
 static int allowed(int n) { return n == 40 || n == 41 || (n >= 42 && n <= 45) || n == 49 || n == 52; }
 /* runs `bars` bars at 120 BPM; counts notes in bars where ui_state says fill/drop is active */
 static int run(void *mi, int bars, int lenBeats, int *bad, int *snares, int *fillBars, int *lastFillBar) {
@@ -37,25 +44,25 @@ int main(int argc, char **argv) {
     (void)argc; void *h = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL); M = ((midi_fx_api_v1_t *(*)(const void *))dlsym(h, "move_midi_fx_init"))(NULL);
     const char *LEN[] = { "1 Beat", "2 Beats", "Full Bar" }; const int EN[] = { 0, 5, 11, 20, 25, 30 };
     int fails = 0, runs = 0, totalFillNotes = 0;
-    for (int e = 0; e < 6; e++) for (int f = 0; f < 12; f++) for (int L = 0; L < 3; L++) {
+    for (int e = 0; e < 6; e++) for (int f = 0; f < 20; f++) for (int L = 0; L < 3; L++) {
         void *mi = M->create_instance(".", "{}"); char ev[8]; snprintf(ev, 8, "%d", EN[e]);
-        M->set_param(mi, "energy", ev); M->set_param(mi, "filltype", FILLS[f]); M->set_param(mi, "filllen", LEN[L]);
+        M->set_param(mi, "energy", ENK(ev)); M->set_param(mi, "filltype", FILLS[f]); M->set_param(mi, "filllen", LEN[L]);
         M->set_param(mi, "autofill", "Every 2 Bars"); M->set_param(mi, "introfill", "On"); M->set_param(mi, "dropevery", "4 Bars");
         M->set_param(mi, "droptype", L == 0 ? "Snare Build" : L == 1 ? "Tom Avalanche" : "Random");
         int bad = 0, sn = 0, fb = 0, lf = 0; run(mi, 9, L == 0 ? 1 : L == 1 ? 2 : 4, &bad, &sn, &fb, &lf); runs++; totalFillNotes += fb;
         if (bad) { fails++; printf("FAIL energy %d %s %s: %d kick / snare / perc notes inside fills or drops\n", EN[e], FILLS[f], LEN[L], bad); }
         M->destroy_instance(mi);
     }
-    printf("low energy: %d runs (Energy 0-30 x 12 fills x 3 lengths, with intro fill and drops), %d failures\n", runs, fails);
+    printf("low energy: %d runs (Energy 0-30 x 20 fills x 3 lengths, with intro fill and drops), %d failures\n", runs, fails);
     {   /* at 31 a snare fill keeps its snares */
-        void *mi = M->create_instance(".", "{}"); M->set_param(mi, "energy", "31"); M->set_param(mi, "filltype", "Snare Riser");
+        void *mi = M->create_instance(".", "{}"); M->set_param(mi, "energy", ENK("31")); M->set_param(mi, "filltype", "Snare Riser");
         M->set_param(mi, "autofill", "Every 2 Bars"); M->set_param(mi, "filllen", "Full Bar");
         int bad = 0, sn = 0, fb = 0, lf = 0; run(mi, 4, 4, &bad, &sn, &fb, &lf);
         printf("energy 31 Snare Riser: %d snare-family notes in fills (want > 0)\n", sn); if (sn == 0) fails++;
         M->destroy_instance(mi);
     }
     {   /* at 30 the same fill is a hat roll: still plenty of notes */
-        void *mi = M->create_instance(".", "{}"); M->set_param(mi, "energy", "30"); M->set_param(mi, "filltype", "Snare Riser");
+        void *mi = M->create_instance(".", "{}"); M->set_param(mi, "energy", ENK("30")); M->set_param(mi, "filltype", "Snare Riser");
         M->set_param(mi, "autofill", "Every 2 Bars"); M->set_param(mi, "filllen", "Full Bar");
         int bad = 0, sn = 0, fb = 0, lf = 0; run(mi, 4, 4, &bad, &sn, &fb, &lf);
         printf("energy 30 Snare Riser: %d snare notes, %d disallowed (want 0 / 0)\n", sn, bad); if (sn || bad) fails++;

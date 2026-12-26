@@ -6,8 +6,8 @@
       "lines": [
         "Synthwave pattern",
         "player (MIDI FX).",
-        "24 grooves, Energy,",
-        "12 fills, drops.",
+        "32 grooves, Energy,",
+        "20 fills, drops.",
         "",
         "Plays only while",
         "Move is playing and",
@@ -33,31 +33,45 @@
     {
       "title": "Energy",
       "lines": [
-        "50 = groove as",
+        "Default 50: a clean",
+        "lighter groove. 70",
+        "plays the groove as",
         "written. Lower",
         "strips it back,",
         "higher adds hats,",
-        "ghosts, claps and",
-        "kick pushes.",
-        "",
-        "30 and below: no",
-        "snare. 10 and",
+        "ghosts, claps, kick.",
+        "About 42 and below:",
+        "no snare. 14 and",
         "below: no kick."
       ]
     },
     {
       "title": "Fills",
       "lines": [
-        "Auto Fill: every",
-        "1-64 bars, or Off.",
-        "Fill Length: 1",
-        "beat, 2 beats or a",
-        "full bar.",
-        "Random never plays",
-        "the same fill twice",
-        "in a row.",
+        "Defaults: Auto Fill",
+        "every 16 bars, Fill",
+        "Type = Random (a new",
+        "fill each time).",
+        "Fill Length: 1 beat,",
+        "2 beats or a bar.",
+        "Random never repeats",
+        "the same fill twice.",
         "Shift + jog click:",
         "fill next bar."
+      ]
+    },
+    {
+      "title": "MN Grooves & Fills",
+      "lines": [
+        "Names with MN are",
+        "modern: made from",
+        "modern synthwave,",
+        "outrun, darkwave",
+        "and vaporwave drum",
+        "examples. 9 grooves,",
+        "10 fills. Pair them",
+        "with the MN kits in",
+        "Move it, Cat!."
       ]
     },
     {
@@ -105,14 +119,47 @@
       ]
     },
     {
+      "title": "Rate & Offbeat Hats",
+      "lines": [
+        "Rate sets the step",
+        "length: 1/4, 1/8,",
+        "1/8T, 1/16 (std),",
+        "1/16T, 1/32, 1/32T.",
+        "Patterns are 16",
+        "steps, so 1/8 = 2",
+        "bars, 1/32 = half.",
+        "Half Time doubles.",
+        "Offbeat Hats adds",
+        "an open hat on",
+        "every \"and\"."
+      ]
+    },
+    {
       "title": "Graphics",
       "lines": [
-        "The last 4 pages",
-        "are space-cat art:",
-        "Outrun Highway,",
-        "Neon Booth, Palm",
-        "Beach, Vapor Plaza.",
-        "No controls there."
+        "Spotlight pages:",
+        "touch a knob = big",
+        "cat knob + value.",
+        "The whole knob",
+        "turns; the forehead",
+        "line = the value.",
+        "3-letter tags name",
+        "each small knob.",
+        "Full cat: art pages",
+        "and the web UI."
+      ]
+    },
+    {
+      "title": "Remote UI",
+      "lines": [
+        "Open Schwung",
+        "Manager > Remote UI.",
+        "A still galaxy page",
+        "with cat knobs and",
+        "groove and fill",
+        "dropdowns. It",
+        "follows the Move",
+        "both ways."
       ]
     }
   ]

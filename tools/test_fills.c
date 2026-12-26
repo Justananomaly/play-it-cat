@@ -7,13 +7,14 @@
 #include <dlfcn.h>
 #include "../common/schwung_api.h"
 static midi_fx_api_v1_t *M;
-static const char *FILLS[] = { "Classic Drop", "Hex Cascade", "Speedboat Wake", "Snare Riser", "Laser Drop", "Stutter Gate",
-                               "Drive Gate", "Sunset Triplets", "Neon Pulse Roll", "Mountain Thunder", "Vice Slam", "Mall Echo" };
+static const char *FILLS[] = { "Classic Drop", "Hex Cascade", "Speedboat Wake", "Snare Riser", "Laser Drop",
+                               "Sunset Triplets", "Neon Pulse Roll", "Mountain Thunder", "Vice Slam", "Mall Echo",
+                               "MN Dark Syncopate", "MN Kick Climb", "MN Backbeat Drag", "MN Snare Run", "MN Kick Rush", "MN Neon Scatter", "MN Thunder Roll", "MN Flam Pickup", "MN Mall Skip", "MN Tape Flutter" };
 int main(int argc, char **argv) {
     (void)argc; void *h = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL); M = ((midi_fx_api_v1_t *(*)(const void *))dlsym(h, "move_midi_fx_init"))(NULL);
     const char *LEN[] = { "1 Beat", "2 Beats", "Full Bar" };
     int bad = 0, runs = 0;
-    for (int f = 0; f < 12; f++) for (int L = 0; L < 3; L++) for (int half = 0; half < 2; half++) {
+    for (int f = 0; f < 20; f++) for (int L = 0; L < 3; L++) for (int half = 0; half < 2; half++) {
         void *mi = M->create_instance(".", "{}"); uint8_t om[64][3]; int ol[64];
         M->set_param(mi, "style", "Retro Heart"); M->set_param(mi, "filltype", FILLS[f]); M->set_param(mi, "filllen", LEN[L]);
         M->set_param(mi, "autofill", "Every 2 Bars"); M->set_param(mi, "humanize", "0"); M->set_param(mi, "halftime", half ? "On" : "Off");

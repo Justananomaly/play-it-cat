@@ -23,7 +23,7 @@
 #define RD 53
 typedef struct { int note; const char *a, *b; } Lane;
 typedef struct { const char *name; int bpm; Lane lanes[8]; } Style;
-#define NSTYLES 24
+#define NSTYLES 32
 #define E "................"
 /* modern synthwave / retrowave / darkwave / vaporwave grooves. Suggested BPMs only - tempo always follows Move. */
 static const Style STYLES[NSTYLES] = {
@@ -137,14 +137,6 @@ static const Style STYLES[NSTYLES] = {
    {CH,"x.x.x.x.x.x.x.x.","x.x.x.x.x.x.x..."},
    {OH,E,"..............o."},
    {RM,"...g.......g....","...g.......g...."} } },
- { "Turbo Heart", 128, {   /* fast pop synthwave: four-on-the-floor, clap stack, off-beat opens */
-   {K,"x...x...x...x...","x...x...x...x.xx"},
-   {CL,"....X.......X...","....X.......X..."},
-   {SN,"....x.......x...","....x.......x..."},
-   {OH,"..x...x...x...x.","..x...x...x...x."},
-   {CH,"xo..xo..xo..xo..","xo..xo..xo..xo.."},
-   {SH,"gggggggggggggggg","gggggggggggggggg"},
-   {ZP,E,"...............o"} } },
  { "Velvet Vice", 90, {   /* darkwave / French-touch half-time (original
                                pattern, felt at 90): pounding kick 1 and the and-of-3, one huge
                                snare + clap slam on 3, driving 16th hats for the double-time pulse, floor-tom pickup on B */
@@ -211,5 +203,47 @@ static const Style STYLES[NSTYLES] = {
    {HT,E,"............x..."},
    {MT,E,".............x.."},
    {LT,E,"..............x."} } },
+/* ---- 1.4 "MN" (modern) grooves, re-transcribed (b4): every 16th step of AnomalyCat's ten modern synthwave / outrun / darkwave /
+ *      vaporwave drum examples was classified as kick / snare / hat from its onset spectrum (tools/mnlab), the most common bar
+ *      became A and the most common close variation B. Hats under a kick / snare are kept only where the hat pulse runs through.
+ *      Velocities use the same X / x / o / g scale as the vintage grooves.
+ *      b7: hats the analysis could not separate from a kick / snare were filled in as soft 8th-note hats (o), so every MN groove has a steady hat bed
+ *      and Energy only ever adds to it. ---- */
+ { "MN Dark Pulse", 105, {   /* darkwave example: kick 1 & 3 (B adds 2 & 4 soft), gated snare 2 & 4, off-beat 8th hats */
+   {K,"x.......x.......","x...o...x...o..."},
+   {SN,"....X.......X...","....X.......X..."},
+   {CH,"o.x.o.x.o.x.o.x.","o.x.o.x.o.x.o.x."} } },
+ { "MN Midnight Run", 100, {   /* outrun example 1: four-on-the-floor, snare 2 & 4 (B: pickup on the last 16th), 3-hat runs into each beat 2 & 4 */
+   {K,"x...x...x...x...","x...x...x...x..."},
+   {SN,"....X.......X...","....X.......X..o"},
+   {CH,"x.o.oooxx.o.ooox","x.o.oooxx.o.ooox"} } },
+ { "MN Turbo Ghost", 120, {   /* outrun example 3: four-on-the-floor, snare 2 & 4 (B: ghost on the and-of-3), 8th hats accented off the beat */
+   {K,"x...x...x...x...","x...x...x...x..."},
+   {SN,"....X.......X...","....X.....g.X..."},
+   {CH,"o.x.o.x.o.x.o.x.","o.x.o.x.o.x.o.x."} } },
+ { "MN Laser Highway", 108, {   /* synthwave example 1: four-on-the-floor, snare 2 & 4, galloping hats that rest after each backbeat */
+   {K,"x...x...x...x...","x...x...x...x..."},
+   {SN,"....X.......X...","....X.......X..."},
+   {CH,"ooxxo.oxooxxo.ox","ooxxo.oxooxxo.ox"} } },
+ { "MN Neon Syncopate", 90, {   /* synthwave example 2: syncopated kick 1, a-of-1, and-of-2 (B: + beat 4), snare 2 & 4, offbeat hat runs */
+   {K,"x..x..x.........","x..x..x.....x..."},
+   {SN,"....x.......X...","....x.......X..."},
+   {CH,"ooo.o.ooxoxoo.xo","ooo.o.ooxoxoo.xo"} } },
+ { "MN Sunset Drive", 95, {   /* synthwave example 3: half-time kick 1 & 3 (B: double kick on 1 + a-of-3), snare 2 & 4, 8th hats */
+   {K,"x.......x.......","xx......x....x.."},
+   {SN,"....X.......X...","....X.......X..."},
+   {CH,"o.o.x.o.o.o.x.o.","o.o.x.o.o.o.x.o."} } },
+ { "MN Pickup Pulse", 108, {   /* synthwave example 4: four-on-the-floor, snare 2 & 4 with a 16th snare pickup into the next bar (A), plain on B */
+   {K,"x...x...x...x...","x...x...x...x..."},
+   {CH,"o.o.o.o.o.o.o.o.","o.o.o.o.o.o.o.o."},
+   {SN,"....X.......x.xx","....X.......X..."} } },
+ { "MN Mall Shuffle", 90, {   /* vaporwave example 1: four-on-the-floor (B: kick skip on the a-of-2 & and-of-4), snare 2 & 4, 3-on-1-off hats */
+   {K,"x...x...x...x...","x...x...x..xx.o."},
+   {SN,"....X.......X...","....X.......X..."},
+   {CH,"xox.xox.xox.xox.","xox.xox.xox.xoo."} } },
+ { "MN Plaza Glide", 85, {   /* vaporwave example 2: four-on-the-floor, snare 2 & 4, skipping 16th shaker pairs around every beat */
+   {K,"x...x...x...x...","x...x...x...x..."},
+   {SN,"....X.......X...","....X.......X..."},
+   {SH,".oo..oo..oo..oo.",".oo..oo..oo..oo."} } },
 };
 #undef E

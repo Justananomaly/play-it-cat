@@ -7,13 +7,19 @@
 #include <string.h>
 #include <dlfcn.h>
 #include "../common/schwung_api.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+/* 1.4: tests are written on the old 0-100 Energy scale; ENK() converts to the 1.4 knob (70 = old 50) */
+static const char *ENK(const char *old) { static char b[8][24]; static int k; double o = atof(old), n = o <= 50 ? o * 1.4 : 70 + (o - 50) * 0.6;
+  k = (k + 1) & 7; snprintf(b[k], 24, "%.4f", n); return b[k]; }
 static midi_fx_api_v1_t *M;
 typedef struct { int n[64]; long vel[64]; int total; long vsum; } Rec;
 static void run(const char *style, int energy, const char *autofill, Rec *r) {
     memset(r, 0, sizeof *r);
     void *mi = M->create_instance(".", "{}"); uint8_t om[64][3]; int ol[64]; char ev[8];
     snprintf(ev, sizeof ev, "%d", energy);
-    M->set_param(mi, "style", style); M->set_param(mi, "energy", ev); M->set_param(mi, "humanize", "0");
+    M->set_param(mi, "style", style); M->set_param(mi, "energy", ENK(ev)); M->set_param(mi, "humanize", "0");
     M->set_param(mi, "autofill", autofill); M->set_param(mi, "swell", "Off");
     uint8_t b = 0xFA; M->process_midi(mi, &b, 1, om, ol, 64);
     double clk = 44100.0 * 60 / 110 / 24, nc = 0; long end = (long)(clk * 24 * 4 * 8);
@@ -26,11 +32,13 @@ static void run(const char *style, int energy, const char *autofill, Rec *r) {
 }
 int main(int argc, char **argv) {
     void *h = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL); M = ((midi_fx_api_v1_t *(*)(const void *))dlsym(h, "move_midi_fx_init"))(NULL);
-    const char *st[] = { "Midnight Call", "Neon Lights", "Sunset Ballad", "Retro Heart", "Neon Noir", "Chrome Rush", "Grave Rave", "Hyperdrive",
-        "Mallsoft", "Plaza Dream", "VHS Memories", "Vapor Glide", "Pulse Drive", "Skyline", "Black Car", "Turbo Heart", "Velvet Vice",
-        "Speedboat Dusk", "Lo-Fi Odyssey", "Autodrive", "Sunset Kids", "Endless Summer", "After Hours", "The Mountain" };
+    /* the style names come from the module itself (b7): the old hand-typed table had 24 names and a stale "Turbo Heart", so the 8 newest grooves
+     * (all of the MN ones) were read past the end of the array and never really tested */
+    static char nm[32][48]; const char *st[32];
+    for (int i = 0; i < 32; i++) { void *q = M->create_instance(".", "{}"); char idx[8]; snprintf(idx, 8, "%d", i); M->set_param(q, "style", idx); M->get_param(q, "style", nm[i], 48); st[i] = nm[i]; M->destroy_instance(q); }
+    for (int i = 0; i < 32; i++) for (int j = i + 1; j < 32; j++) if (!strcmp(st[i], st[j])) { printf("FAIL style names %d and %d are the same: %s\n", i, j, st[i]); return 1; }
     int bad = 0, checks = 0;
-    for (int s = 0; s < 24; s++) {
+    for (int s = 0; s < 32; s++) {
         static Rec hist[101]; Rec cur; int lastTotal = 0;
         for (int e = 1; e <= 100; e++) {
             run(st[s], e, "Every 2 Bars", &cur);                  /* with fills: the thresholds must hold inside fills too */
@@ -60,6 +68,6 @@ int main(int argc, char **argv) {
                a.total ? (double)a.vsum / a.total : 0, b.total ? (double)b.vsum / b.total : 0);
         if (b.total < a.total * 1.15) { bad++; printf("FAIL %s 100 (%d notes) is not clearly busier than 50 (%d)\n", st[s], b.total, a.total); }
     }
-    printf("energy: %d styles x 100 values, %d failures\n", 24, bad);
+    printf("energy: %d styles x 100 values, %d failures\n", 32, bad);
     (void)checks; return bad != 0;
 }

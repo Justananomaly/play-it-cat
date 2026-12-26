@@ -8,6 +8,8 @@
 var PS_CITY = [[0, 9, 6], [7, 14, 5], [13, 7, 4], [18, 18, 7], [26, 11, 5], [32, 22, 6], [39, 13, 5], [45, 8, 4],
                [50, 16, 6], [57, 25, 5], [63, 12, 6], [70, 19, 5], [76, 9, 4], [81, 15, 6], [88, 21, 7], [96, 10, 5], [102, 17, 6], [109, 12, 5], [115, 24, 6], [122, 14, 6]];
 var PS_PEAKS = [[0, 0], [0.08, 5], [0.17, 2], [0.27, 8], [0.36, 3], [0.42, 6], [0.5, 1], [0.58, 7], [0.66, 3], [0.75, 9], [0.84, 4], [0.92, 6], [1, 1]];
+/* the playing step of Play it, Cat! (set by the UI's poll; off when Move is stopped) */
+var PC_SEQ = { on: false, step: 0, stepMs: 125, at: 0 };
 function psFrame(now) { return fsBlink(now + 1300) ? "blink" : "norm"; }
 /* 1 - OUTRUN HIGHWAY (constant cruising speed) */
 function pcScene1(now, v) {
@@ -63,7 +65,11 @@ function pcScene2(now, v) {
         fsLine(dx, dy, dx + Math.round(Math.cos(ang) * (dr + 1)), dy + Math.round(Math.sin(ang) * (dr - 1)), 1);
     }
     var ly = H - 3, lw = Math.max(2, Math.floor((W * 0.5 - 15) / 16)), lx0 = Math.round(W / 2 - (16 * (lw + 1)) / 2), chase = Math.floor(t * 2.5) % 16;
-    for (var k = 0; k < 16; k++) {                                      /* a slow, steady light chase - not the pattern */
+    if (PC_SEQ.on) {                 /* b4: while Move plays, the 16 lights run with Play it, Cat!'s own step, at Move's tempo */
+        var ahead = Math.floor(Math.max(0, now - PC_SEQ.at) / Math.max(20, PC_SEQ.stepMs));
+        chase = (PC_SEQ.step + Math.min(ahead, 4)) % 16;                  /* between polls: step on by the clock, never far */
+    }
+    for (var k = 0; k < 16; k++) {                                      /* the step light; stopped: a slow idle chase */
         var x = lx0 + k * (lw + 1);
         if (k === chase) fsRect(x, ly - 1, lw, 3, 1);
         else if (k % 4 === 0) fsRect(x, ly, lw, 1, 1); else fsPx(x + Math.floor(lw / 2), ly, 1);
