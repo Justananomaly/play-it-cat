@@ -1,4 +1,4 @@
-# Play it, Cat! — v1.4.2
+# Play it, Cat! — v1.4.3
 
 A **Schwung** MIDI FX module for Ableton Move by **AnomalyCat**: a transport-synced synthwave / retrowave / darkwave / vaporwave pattern player - 32 grooves, an Energy knob, 20 fills and drops.
 
@@ -7,7 +7,7 @@ A **Schwung** MIDI FX module for Ableton Move by **AnomalyCat**: a transport-syn
 Made to drive **Move it, Cat!** (drum sound generator - a separate repository); it can also play Move's own drum kits (Move Drum Kit mode).
 
 ## Install
-1. Download **`play-it-cat-v1.4.2.tar.gz`** from this repository's **Releases** page (right side of the GitHub page).
+1. Download **`play-it-cat-v1.4.3.tar.gz`** from this repository's **Releases** page (right side of the GitHub page).
 2. Open Schwung Manager in a browser (`http://move.local:7700`) → **Modules → Install from File** and pick the file.
 3. On a track, set **MIDI FX = Play it, Cat!** (and **Synth = Move it, Cat!**, or use Move Drum Kit mode).
 4. Turn on **Move Setup → MIDI → Clock Out**: Play it, Cat! plays only while Move's transport runs and always follows Move's tempo.
@@ -147,8 +147,9 @@ To make room for the tags the space cat no longer takes a column on the settings
 is on the four full-screen pages and in the web UI. Screens, knobs and sliders are drawn by the module itself (`ui_chain.js`), so Schwung adds no
 second stock knob page: one page per settings level. Both modules share this code (`common/`, kept identical by `tools/check_common.py`).
 
-The module ends with four full-screen space-cat / synthwave pages. They have no controls and draw at most 15 frames a second, only while on
-screen. On **Neon Booth** the 16 lights along the bottom are the pattern's step: while Move plays they run in time with it (the DSP reports the
+The module ends with four full-screen space-cat / synthwave pages. They have no settings of their own and draw at most 15 frames a second, only while on
+screen. **1.4.3: knob 3 is Energy on all four of them**, so you can build or strip the groove without leaving the picture: the name, the value and a thin bar
+show in a strip across the top for a moment after you touch or turn the knob (same 0.64-per-detent feel as on the Main page); the other seven knobs do nothing there. On **Neon Booth** the 16 lights along the bottom are the pattern's step: while Move plays they run in time with it (the DSP reports the
 step and its length in milliseconds, so they follow Move's tempo, Rate and Half Time); when Move is stopped they idle with a slow chase.
 
 | | Page |
@@ -173,6 +174,9 @@ controls (the same eight pages as the device). It uses the same parameters, name
 - Needs a Schwung with Remote UI custom pages (`web_ui.html`, in 1.12). The page loads nothing from the internet. The module hands the page a
   full snapshot of its settings (`rsnap`) because the saved state of Play it, Cat! is deliberately compact.
 - If the page ever looks wrong, the manager's **Interface: Default** switch shows the plain auto-generated controls for every parameter.
+
+### 1.4.3: Energy on the art pages
+**Knob 3 controls Energy on all four animation pages** (Outrun Highway, Neon Booth, Palm Beach, Vapor Plaza). It is the same Energy as on the Main page, with the same default (50) and the same 0.64-per-detent steps; a strip across the top shows the name, the value and a bar while you turn it. tools/energytest.mjs drives the module's own screen code on every art page and checks the steps, the stops at 0 and 100, that the other seven knobs do nothing there, and that the Main page is unchanged.
 
 ### 1.4.2: the Energy knob is 20% less sensitive again
 One knob detent moves Energy **0.64** (1.4: 0.8, 1.3: 1), so 25 detents move it 16 instead of 20 and 100 detents move it 64. A single detent collects until it adds up to a whole step, so slow turns never get lost. **The default stays 50.** Only the knob changed: the Energy curve itself, every threshold in the table above and every groove are as in 1.4.1 (tools/energytest.mjs drives the module's own screen code and checks the detents, the 0 and 100 stops and the default). The Remote UI knob is not changed.

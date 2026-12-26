@@ -1,5 +1,5 @@
 /*
- * Play it, Cat!  1.4.2  -  synthwave / retrowave / darkwave / vaporwave drum pattern player for Schwung (Ableton Move)
+ * Play it, Cat!  1.4.3  -  synthwave / retrowave / darkwave / vaporwave drum pattern player for Schwung (Ableton Move)
  * MIDI FX, API v1. Generates drum notes 36-53 for "Move it, Cat!" (or Move's own Drum Rack via the pad map):
  * 24 grooves (slow + fast synthwave, modern synthwave, retrowave, darkwave, vaporwave), A/B variations, swing, humanize,
  * an Energy knob that builds the groove in layers from 1 to 100 (30 and below: no snare group, 10 and below: no kick),
