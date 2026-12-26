@@ -1,5 +1,5 @@
 /*
- * Play it, Cat!  1.4  -  synthwave / retrowave / darkwave / vaporwave drum pattern player for Schwung (Ableton Move)
+ * Play it, Cat!  1.4.1  -  synthwave / retrowave / darkwave / vaporwave drum pattern player for Schwung (Ableton Move)
  * MIDI FX, API v1. Generates drum notes 36-53 for "Move it, Cat!" (or Move's own Drum Rack via the pad map):
  * 24 grooves (slow + fast synthwave, modern synthwave, retrowave, darkwave, vaporwave), A/B variations, swing, humanize,
  * an Energy knob that builds the groove in layers from 1 to 100 (30 and below: no snare group, 10 and below: no kick),
@@ -50,6 +50,7 @@ typedef struct {
     Ev q[QLEN]; int nq;
     uint32_t rng;
     int curStep;
+    int hatsInFill;                 /* 1.4.1: set while the groove plan is read for an MN fill (the soft hat tick may play there) */
 } PCat;
 
 static inline uint32_t xr(uint32_t *s) { uint32_t x = *s; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return *s = x; }
@@ -90,6 +91,13 @@ static const int VOICE_MAP[16] = { P_MP_KICK, P_MP_SNARE, P_MP_CLAP, P_MP_RIM, P
 /* Energy gating: 30 and below = no snare group (snare / clap / rim / snap), 10 and below = no kick either.
  * Everything that plays a drum goes through emit_note_len(), so lanes, fills, drops, crash-kicks and pickups all obey it. */
 static int energy_pct(PCat *c) { return (int)(eff_energy(c) + 0.5f); }
+/* 1.4.1: the bottom of the Energy KNOB (the number on the screen, 0-100; the thresholds above and below work on the old scale):
+ *   0-9    no hats outside fills, and fills / drops play half their toms
+ *   10-19  quarter-note hats
+ *   20 up  the normal hats: the 8th-note hat pulse (as the groove builds, its own hats join it) */
+#define KNOB_QUARTER_HATS 10
+#define KNOB_NORMAL_HATS  20
+static int knob_pct(PCat *c) { return (int)(c->p[P_ENERGY] + 0.5f); }
 static int energy_mutes(PCat *c, int note) {
     int g = group_of(note), e = energy_pct(c);
     if (g == 0) return e <= 10;
@@ -191,8 +199,11 @@ static int plan_step(PCat *c, int step, int bar, PlanEv *pl) {
     }
     /* below 41 the groove's hats are replaced by a simple pulse (very soft quarters up to 5, quarters up to 20, 8ths from 21);
        41-45 the groove's own hats come in and the pulse only fills the 8ths they leave empty */
-    if ((e <= 40 || (e <= 45 && !groove_has(c, step, 2, CH) && !groove_has(c, step, 2, OH))) && (e <= 20 ? (step & 3) == 0 : (step & 1) == 0))
-        plan_add(pl, &n, CH, (step & 3) == 0 ? (e <= 5 ? 40 : e <= 20 ? 58 : 64) : 46, 'o', 0);
+    {   /* 1.4.1: knob 0-9 = no pulse hats (only inside MN fills, which keep their soft quarter tick), 10-19 = quarters, 20 up = 8ths */
+        int kb = knob_pct(c), hatsOn = kb >= KNOB_QUARTER_HATS || c->hatsInFill, quarter = kb < KNOB_NORMAL_HATS;
+        if (hatsOn && (e <= 40 || (e <= 45 && !groove_has(c, step, 2, CH) && !groove_has(c, step, 2, OH))) && (quarter ? (step & 3) == 0 : (step & 1) == 0))
+            plan_add(pl, &n, CH, (step & 3) == 0 ? (e <= 5 ? 40 : e <= 20 ? 58 : 64) : 46, 'o', 0);
+    }
     /* 1.4 Offbeat Hats: the classic synthwave / italo open hat on the "and" of every beat (from old Energy 21 up, where hats play) */
     if (on(c, P_OFFH) && e > 20 && (step & 3) == 2 && !groove_has(c, step, 2, OH)) plan_add(pl, &n, OH, (step == 14 ? 86 : 74), 'x', 0);
     if (e <= 50) return n;
@@ -429,6 +440,24 @@ static void build_drop(PCat *c, int type, int bt) {
     }
 }
 
+/* 1.4.1: at the very bottom of the Energy knob (0-9) a fill (and a drop breakdown, which plays as a fill down there) keeps half of its toms:
+ * the LAST tom - the landing - always stays, and every other tom before it goes, so the fill still falls onto its final tom on the same step. */
+static void thin_low_toms(PCat *c) {
+    if (knob_pct(c) >= KNOB_QUARTER_HATS) return;
+    int idx[MAXFILL], n = 0;
+    /* below Energy 31 the engine turns zaps and congas into toms (low_energy_fill), so those count as toms here too */
+    for (int i = 0; i < c->nFills; i++) { int fn = c->fills[i].note; if (is_tom(fn) || fn == ZP || fn == CG) idx[n++] = i; }
+    for (int a = 1; a < n; a++) {                                   /* order by time (ties keep their build order) */
+        int v = idx[a], b = a - 1;
+        while (b >= 0 && (c->fills[idx[b]].tick > c->fills[v].tick || (c->fills[idx[b]].tick == c->fills[v].tick && idx[b] > v))) { idx[b + 1] = idx[b]; b--; }
+        idx[b + 1] = v;
+    }
+    for (int r = 0; r < n; r++) if (((n - 1 - r) & 1) == 1) c->fills[idx[r]].note = 0;
+    int w = 0;
+    for (int i = 0; i < c->nFills; i++) if (c->fills[i].note) c->fills[w++] = c->fills[i];
+    c->nFills = w;
+}
+
 /* Energy 30 and below: fills (and drop breakdowns) play ONLY hi-hats, toms and crashes - no kick, snare, clap, rim or snap.
  * Snare-family hits turn into closed hats (so a snare roll becomes a hat roll), zaps / congas / cowbell / shaker become toms or
  * hats, the ride becomes an open hat, and kicks (including the landing kick) are dropped. Returns 0 when the note is dropped. */
@@ -474,6 +503,7 @@ static void start_bar(PCat *c) {
             int type = pick_fill(c);
             c->curFillType = type;
             build_fill(c, type, 0, bt);
+            thin_low_toms(c);
             return;
         }
     }
@@ -485,6 +515,7 @@ static void start_bar(PCat *c) {
         int type = (int)c->p[P_DTYPE];
         if (type >= NDROPTYPES) type = (int)(xr(&c->rng) % NDROPTYPES);
         build_drop(c, type, bt);
+        thin_low_toms(c);
         c->fillStart = c->muteStart;
         return;
     }
@@ -500,6 +531,7 @@ static void start_bar(PCat *c) {
         int type = pick_fill(c);
         c->curFillType = type;
         build_fill(c, type, c->fillStart, bt);
+        thin_low_toms(c);
         if (on(c, P_SWELL)) { int s = bt - 2 * (bt / 4); c->swellTick = c->fillStart > s ? c->fillStart : s; }
     } else { c->nFills = 0; c->fillStart = bt; }
 }
@@ -532,7 +564,9 @@ static void do_pulse(PCat *c, int offset) {
             int swingDelay = (step & 1) ? (int)(c->p[P_SWING] * 0.01f * ps * stp / 3.0) : 0;
             float dens = clampf(c->p[P_DENS] * 0.01f * (0.55f + 0.9f * energy(c)), 0.f, 1.f);
             PlanEv pl[PLAN_MAX];
+            c->hatsInFill = inFill && c->curFillType >= 10;     /* 1.4.1: only MN fills keep a hat tick below Energy 10 */
             int np = plan_step(c, step, c->bar, pl);
+            c->hatsInFill = 0;
             for (int i = 0; i < np; i++) {
                 int grp = group_of(pl[i].note);
                 if (!on(c, GROUP_PARAM[grp])) continue;

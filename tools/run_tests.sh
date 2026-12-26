@@ -7,13 +7,14 @@ python3 tools/check_common.py
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 cc -O2 -fPIC -shared -o "$T/pc.so" play-it-cat/play_it_cat.c -lm
 OPC=${1:-$T/pc.so}
-for t in test_transport energy_same test_energy test_fills test_lowfill test_v14; do cc -O2 -w -o "$T/$t" tools/$t.c -ldl -lm; done
+for t in test_transport energy_same test_energy test_fills test_lowfill test_v14 test_v141; do cc -O2 -w -o "$T/$t" tools/$t.c -ldl -lm; done
 "$T/test_transport" "$T/pc.so" | tail -1
 "$T/energy_same" "$OPC" "$T/pc.so" | tail -1
 "$T/test_energy" "$T/pc.so" | tail -1
 "$T/test_fills" "$T/pc.so" | tail -1
 "$T/test_lowfill" "$T/pc.so" | tail -1
 "$T/test_v14" "$T/pc.so"
+"$T/test_v141" "$T/pc.so" | tail -1
 node tools/mock.js | tail -2 && rm -f frames.json
 node tools/robust.js | tail -3
 node tools/uitest.js

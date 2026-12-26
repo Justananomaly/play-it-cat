@@ -1,4 +1,4 @@
-# Play it, Cat! — v1.4
+# Play it, Cat! — v1.4.1
 
 A **Schwung** MIDI FX module for Ableton Move by **AnomalyCat**: a transport-synced synthwave / retrowave / darkwave / vaporwave pattern player - 32 grooves, an Energy knob, 20 fills and drops.
 
@@ -7,7 +7,7 @@ A **Schwung** MIDI FX module for Ableton Move by **AnomalyCat**: a transport-syn
 Made to drive **Move it, Cat!** (drum sound generator - a separate repository); it can also play Move's own drum kits (Move Drum Kit mode).
 
 ## Install
-1. Download **`play-it-cat-v1.4.tar.gz`** from this repository's **Releases** page (right side of the GitHub page).
+1. Download **`play-it-cat-v1.4.1.tar.gz`** from this repository's **Releases** page (right side of the GitHub page).
 2. Open Schwung Manager in a browser (`http://move.local:7700`) → **Modules → Install from File** and pick the file.
 3. On a track, set **MIDI FX = Play it, Cat!** (and **Synth = Move it, Cat!**, or use Move Drum Kit mode).
 4. Turn on **Move Setup → MIDI → Clock Out**: Play it, Cat! plays only while Move's transport runs and always follows Move's tempo.
@@ -68,9 +68,9 @@ different, all the way from 1 to 100.
 
 | Energy | What you hear |
 |---|---|
-| 0-5 / 6-10 | very soft quarter-note hats / the hats come up |
-| 11-15 | + kick on the 1 |
-| 16-25 | kick on 1 and 3; from 21 the hats move to 8ths |
+| 0-6 / 7-10 | silent outside fills (no hats, 1.4.1) / quarter-note hats |
+| 11-15 | + kick on the 1; the hats move to 8ths from 14 (1.4.1) |
+| 16-25 | kick on 1 and 3 |
 | 26-30 | kick on every pattern quarter |
 | 31-35 / 36-40 | + one backbeat snare voice / + the full snare-clap stack |
 | 41-45 | + the groove's own hats, ride and crash |
@@ -173,6 +173,13 @@ controls (the same eight pages as the device). It uses the same parameters, name
 - Needs a Schwung with Remote UI custom pages (`web_ui.html`, in 1.12). The page loads nothing from the internet. The module hands the page a
   full snapshot of its settings (`rsnap`) because the saved state of Play it, Cat! is deliberately compact.
 - If the page ever looks wrong, the manager's **Interface: Default** switch shows the plain auto-generated controls for every parameter.
+
+### 1.4.1: the bottom of the Energy knob
+The numbers here are what the knob shows (0-100). The table above is on the old internal scale (knob = old x 1.4 up to 50).
+- **0-9: no hats outside fills.** The groove is silent between fills (the kick only comes in at 15 and the snare at 43). Fills and drop breakdowns play **half of their toms**: the last tom, the landing, always stays and every other tom before it goes, so a fill still falls onto its final tom on the same step. The zaps and congas that turn into toms down there are counted as toms. MN fills keep their soft hat tick inside the fill.
+- **10-19: quarter-note hats** (one closed hat on every beat), as before.
+- **20 and up: the normal hats**, the 8th-note hat pulse. (Before 1.4.1 it started at 29; from 57 the groove's own hats join, as before.)
+- Everything from 29 up, and everything from 10 to 19, plays note for note as in 1.4.0 (checked over 2,300 runs: every groove, fills and drops on).
 
 ### 1.4 final: the last round
 - **New defaults:** groove **MN Pickup Pulse** (before: Retro Heart), Energy 50, Auto Fill every 16 bars, Fill Type Random.

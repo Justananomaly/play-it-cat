@@ -146,7 +146,8 @@ int main(int argc, char **argv) {
     }
     /* 4 continuity: no dead spots */
     long worst = 0; int runs = 0, over = 0; char wtag[96] = "";
-    static const int ENS[5] = {0, 10, 30, 50, 100};
+    /* 1.4.1: the Energy knob is silent outside fills below 10 (by design: no hats there), so the quietest level probed here is old 7 = knob 10, the first quarter-note hats */
+    static const int ENS[5] = {7, 10, 30, 50, 100};
     int fillIdx = 0;
     for (int tg = 0; tg < 2; tg++) for (int sty = 0; sty < 24; sty++) for (int ei = 0; ei < 5; ei++) for (int ht = 0; ht < 2; ht++) for (int va = 0; va < 4; va++) {
         mi = M->create_instance(".", "{}"); char v[16];
